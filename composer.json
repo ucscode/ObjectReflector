@@ -1,0 +1,22 @@
+{
+    "name": "ucscode/object-reflector",
+    "description": "A reflector that provides access to class encapsulated properties or methods",
+    "keywords": ["php", "reflection class", "property access"],
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Uchenna Ajah",
+            "email": "uche23mail@gmail.com"
+        }
+    ],
+    "require": {
+        "php": ">=7.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Ucscode\\ObjectReflector\\": "src/"
+        }
+    },
+    "minimum-stability": "dev"
+}
