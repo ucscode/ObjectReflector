@@ -4,69 +4,64 @@ namespace Ucscode\ObjectReflector;
 
 class ObjectReflector
 {
+    protected \ReflectionObject $reflection;
+
     public function __construct(protected object $target)
     {
-
+        $this->reflection = new \ReflectionObject($target);
     }
 
     /**
-     * Get the value of a private or protected property
-     *
-     * @param string $name The name of the property
-     * @return mixed
-     * @throws \ReflectionException
+     * Unified Get: Access any property visibility directly.
+     * PHP 8.1+ handles visibility bypass automatically.
      */
-    public function getProperty(string $name): mixed
+    public function get(string $name): mixed
     {
-        $reflectionProperty = (new \ReflectionObject($this->target))->getProperty($name);
-        $reflectionProperty->setAccessible(true);
-
-        return $reflectionProperty->getValue($this->target);
+        return $this->reflection->getProperty($name)->getValue($this->target);
     }
 
     /**
-     * Set the value of a private or protected property.
-     *
-     * @param string $name
-     * @param mixed $value
-     * @throws \ReflectionException
+     * Unified Set: Access any property visibility directly.
      */
-    public function setProperty(string $name, mixed $value): void
+    public function set(string $name, mixed $value): static
     {
-        $reflectionProperty = (new \ReflectionObject($this->target))->getProperty($name);
-        $reflectionProperty->setAccessible(true);
-        $reflectionProperty->setValue($this->target, $value);
+        $this->reflection->getProperty($name)->setValue($this->target, $value);
+
+        return $this;
     }
 
     /**
-     * Invoke a private or protected method with zero or more arguments
-     *
-     * @param string $name The name of the method
-     * @param mixed ...$args Values passed by reference
-     * @return mixed
-     * @throws \ReflectionException
+     * Variadic Call (like call_user_func)
      */
-    public function invokeMethod(string $name, mixed ...$args): mixed
+    public function call(string $method, mixed ...$args): mixed
     {
-        $reflectionMethod = (new \ReflectionObject($this->target))->getMethod($name);
-        $reflectionMethod->setAccessible(true);
-
-        return $reflectionMethod->invoke($reflectionMethod->isStatic() ? null : $this->target, ...$args);
+        return $this->callArray($method, $args);
     }
 
     /**
-     * Invoke a private or protected method with an array of arguments
-     *
-     * @param string $name
-     * @param mixed[] $args
-     * @return mixed
-     * @throws \ReflectionException
+     * Array-based Call (like call_user_func_array)
      */
-    public function invokeMethodArray(string $name, array $args = []): mixed
+    public function callArray(string $method, array $args = []): mixed
     {
-        $reflectionMethod = (new \ReflectionObject($this->target))->getMethod($name);
-        $reflectionMethod->setAccessible(true);
+        $reflectionMethod = $this->reflection->getMethod($method);
 
-        return $reflectionMethod->invokeArgs($reflectionMethod->isStatic() ? null : $this->target, $args);
+        return $reflectionMethod->invokeArgs(
+            $reflectionMethod->isStatic() ? null : $this->target,
+            $args
+        );
+    }
+
+    /**
+     * Dive into a child object property and return a new Reflector.
+     */
+    public function reflect(string $propertyName): self
+    {
+        $child = $this->get($propertyName);
+
+        if (!is_object($child)) {
+            throw new \RuntimeException("Property '{$propertyName}' is not an object.");
+        }
+
+        return new self($child);
     }
 }

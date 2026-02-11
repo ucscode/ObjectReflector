@@ -1,183 +1,87 @@
-# ObjectReflector
+# ObjectReflector v2.0
 
-**ObjectReflector** is a lightweight PHP utility that uses reflection to access private and protected properties and methods of any object. It’s especially useful in testing, debugging, or meta-programming scenarios where encapsulation boundaries need to be temporarily bypassed. It also allows **controlled access to internal logic** where needed — particularly when internal state updates must be possible, but not easily exposed to external misuse.
+**Surgical precision for PHP object manipulation.**
+
+`ObjectReflector` is a lightweight, fluent utility designed to bypass PHP encapsulation. It provides a clean API to interact with `private` and `protected` properties or methods without the boilerplate of the native Reflection API.
+
+**Optimized for PHP 8.1+** (No `setAccessible()` required).
+
+## 🚀 Features
+
+* **Fluent Interface:** Chain multiple `set()` and `call()` operations in a single line.
+* **Recursive Reflection:** Use `reflect()` to dive into nested object properties instantly.
+* **Modern PHP:** Built to leverage PHP 8.1+ universal reflection access.
+* **Zero Boilerplate:** No more `ReflectionClass` or `ReflectionMethod` manual instantiation.
 
 ---
 
-## 🚀 Installation
-
-Install via Composer:
+## 🛠 Installation
 
 ```bash
 composer require ucscode/object-reflector
+
 ```
-
-## Why Access Private Properties and Methods?
-
-### Reason 1:
-
-In an ideal world, you wouldn't need to touch `private` or `protected` members of an object. But in reality, there are valid use cases:
-
-* **Unit Testing** internal logic or state without exposing implementation
-* **Debugging** complex objects from third-party libraries
-* **Framework or tooling** development (e.g., mocking or snapshotting internals)
-* **One-off migration scripts** where deep access is required
-
-Rather than making properties public just to test them, use reflection in a clean, reusable, and controlled way.
 
 ---
 
-### Reason 2:
+## 📖 Usage
 
-You may need to modify or invoke private/internal properties and methods **without exposing public setters that invite accidental misuse**.
+### 1. Basic Manipulation (Fluent)
 
-### Real-world scenario
-
-Suppose you have:
-
-```php
-class Config {
-    private string $path;
-
-    public function getPath(): string {
-        return $this->path;
-    }
-
-    public function setPath(string $path): void {
-        $this->path = $path;
-    }
-}
-```
-
-Now imagine that **once the path is set internally**, you **don't want any external code to modify it again**. This is tricky in PHP because its visibility model doesn’t fully support one-time, internal-only mutability.
-
-You have a few imperfect options:
-
-1. **Readonly property**
-
-   * Available in PHP 8.1+
-   * Only works at construction time (`__construct`)
-   * Doesn't allow deferred mutation from within the same or related services
-   * Cannot work if the `$path` must be set externally after a complex computation
-
-2. **Throw an exception in `setPath()`**
-
-   * Adds state-checking logic
-   * Can be bypassed unless every access point follows the rule
-   * Still exposes a public setter to all callers
-   * Can be overridden by child classes
-
-3. **Use internal flags or context-aware guards**
-
-   * Adds more code complexity
-   * Easy to misuse or forget in future updates
-
----
-
-### The Better Approach: Controlled Reflection
-
-Instead of exposing risky public mutators, you can **keep the method private** and use `ObjectReflector` to set it intentionally:
-
-```php
-class Config {
-    private string $path;
-
-    public function getPath(): string {
-        return $this->path;
-    }
-
-    private function setPath(string $path): void {
-        $this->path = $path;
-    }
-}
-```
-
-```php
-$reflector = new ObjectReflector($config);
-$reflector->invokeMethod('setPath', '/secure/location');
-```
-
-### Why This Works
-
-* You're keeping the `setPath()` logic encapsulated and unavailable to external callers.
-* You're enforcing immutability by **hiding** the method rather than exposing and policing it.
-* Any developer trying to change the path later must **consciously** bypass encapsulation using reflection — this is no longer a mistake, it's a deliberate override.
-
-This strikes a clean balance between **flexibility and safety**: the class can still mutate its state in special, controlled contexts — without accidentally giving the entire app that power.
-
----
-
-## Usage
+Reach into any object and modify its state, regardless of visibility.
 
 ```php
 use Ucscode\ObjectReflector\ObjectReflector;
 
 $reflector = new ObjectReflector($object);
+
+// Assuming "id" and "passwordHash" are private or protected properties
+$reflector
+    ->set('id', 123)
+    ->set('passwordHash', $newHash)
+    ->call('updateTimestamps'); // Assuming "updateTimestamps" is a private or protected method
+
 ```
 
-### `getProperty(string $name): mixed`
+### 2. Recursive Reflection
 
-Access a private or protected property.
+If a property contains another object, you can chain reflectors to access the child's internals without creating new variables.
 
 ```php
-$value = $reflector->getProperty('token');
+$reflector
+    ->reflect('invoice') // Assuming "invoice" is a private object
+    ->reflect('client') // Assuming "client" is a private object inside "invoice"
+    ->set('due', '$23.00'); // will set "object.invoice.client.due = $23.00"
+
+```
+
+### 3. Dynamic Invocation
+
+Invoke methods using variadic arguments or arrays—perfect for hydrating objects from API payloads.
+
+```php
+// Variadic
+$reflector->call('logAction', 'User Update', 1);
+
+// Array-based (useful for dynamic data)
+$reflector->callArray('syncStatus', [
+    'status' => 'active', 
+    'notified' => true
+]);
+
 ```
 
 ---
 
-### `setProperty(string $name, mixed $value): void`
+## 🎯 Why Use This?
 
-Set a private or protected property.
-
-```php
-$reflector->setProperty('token', 'new-value');
-```
+* **Testing:** Access private state in unit tests without adding public getters.
+* **Hydration:** Map database or API results to strictly encapsulated Domain Entities.
+* **Legacy Support:** Manipulate objects in third-party libraries that didn't provide enough hooks.
 
 ---
 
-### `invokeMethod(string $name, mixed ...$args): mixed`
+## ⚖️ License
 
-Invoke a private or protected method with standard arguments.
-
-```php
-$result = $reflector->invokeMethod('compute', 42);
-```
-
----
-
-### `invokeMethodArray(string $name, array $args): mixed`
-
-Invoke a private or protected method using an array of arguments.
-
-```php
-$result = $reflector->invokeMethodArray('compute', [42]);
-```
-
----
-
-## Example
-
-```php
-class SecureSettings {
-    private string $token = 'abc-token';
-
-    public function getToken(): string {
-        return $this->token;
-    }
-}
-
-$settings = new SecureSettings();
-$reflector = new ObjectReflector($settings);
-
-// Set a private property directly
-$reflector->setProperty('token', 'xyz-token');
-
-echo $settings->getToken(); // xyz-token
-```
-
----
-
-## License
-
-MIT — free to use, modify, and distribute.
+The MIT License (MIT). Please see [License File](https://www.google.com/search?q=LICENSE) for more information.
 
